@@ -40,9 +40,31 @@ jobs:
           echo "No secrets found"
 
   deploy:
-    # Runs only after validate passes, and only for pushes to main (not pull requests)
     needs: validate
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
-      id-token:
+      id-token: write
+      contents: read
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v4
+
+      - name: Log in to AWS with OIDC (no stored access keys)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: us-east-1
+
+      - name: Deploy the monitoring stack with CloudFormation
+        run: |
+          aws cloudformation deploy \
+            --stack-name inboxledger-monitoring \
+            --template-file aws/cloudformation/inboxledger-monitoring.yaml \
+            --no-fail-on-empty-changeset \
+            --tags Project=InboxLedger
+
+      - name: Show the stack status
+        run: |
+          aws cloudformation describe-stacks --stack-name inboxledger-monitoring \
+            --query "Stacks[0].[StackName,StackStatus,LastUpdatedTime]" --output table

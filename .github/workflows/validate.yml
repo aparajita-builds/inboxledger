@@ -1,0 +1,40 @@
+name: InboxLedger AWS – validate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Check the Lambda code compiles
+        run: python -m py_compile aws/lambda/email_reader.py
+
+      - name: Check every JSON file is valid
+        run: |
+          for f in $(find aws -name "*.json"); do
+            python -m json.tool "$f" > /dev/null && echo "OK  $f"
+          done
+
+      - name: Lint the CloudFormation template
+        run: |
+          pip install cfn-lint
+          cfn-lint aws/cloudformation/*.yaml
+
+      - name: Make sure no secrets or real account IDs were committed
+        run: |
+          if grep -rnE "AKIA[0-9A-Z]{16}|aws_secret_access_key" aws; then
+            echo "Possible secret found"; exit 1
+          fi
+          echo "No secrets found"

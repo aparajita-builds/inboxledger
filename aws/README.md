@@ -9,6 +9,8 @@ The dashboard at https://app.inboxledger.org runs on EC2 Auto Scaling behind an 
 
 **Money-leak detection:** the Lambda spots free trials about to turn paid, subscription price increases and return deadlines, sends an instant SNS alert and creates a one-time EventBridge Scheduler reminder before the money is lost. Receipt images or PDFs attached to an email are read with Amazon Textract (Analyze Expense). Detection is rule-based for now, because the account's Amazon Bedrock quota is still 0.
 
+**CI/CD:** GitHub Actions (`.github/workflows/validate.yml`) checks the code, JSON files and CloudFormation template on every push, then deploys the monitoring stack (`cloudformation/inboxledger-monitoring.yaml`) to AWS. It logs in with OpenID Connect and the role `inboxledger-github-deploy` (`iam/inboxledger-github-deploy.json` + `iam/inboxledger-github-deploy-trust.json`), so no AWS access keys are stored in GitHub. The trust policy uses GitHub's newer subject format with owner and repository IDs (`repo:OWNER@ID/REPO@ID:ref:refs/heads/main`).
+
 ## Folders
 | Folder | What's inside |
 |---|---|

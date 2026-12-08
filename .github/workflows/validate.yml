@@ -1,4 +1,4 @@
-name: InboxLedger AWS – validate
+name: InboxLedger AWS – validate and deploy
 
 on:
   push:
@@ -32,9 +32,17 @@ jobs:
           pip install cfn-lint
           cfn-lint aws/cloudformation/*.yaml
 
-      - name: Make sure no secrets or real account IDs were committed
+      - name: Make sure no secrets or access keys were committed
         run: |
           if grep -rnE "AKIA[0-9A-Z]{16}|aws_secret_access_key" aws; then
             echo "Possible secret found"; exit 1
           fi
           echo "No secrets found"
+
+  deploy:
+    # Runs only after validate passes, and only for pushes to main (not pull requests)
+    needs: validate
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      id-token:

@@ -1,0 +1,149 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  InboxLedger 2.0 - monitoring as code. Creates CloudWatch alarms for the email
+  pipeline and the dashboard, plus one CloudWatch dashboard. All alarms send to
+  the existing SNS topic inboxledger-alerts. Written from scratch by Aparajita and deployed
+  by GitHub Actions.
+
+Parameters:
+  AlertTopicArn:
+    Type: String
+    Default: arn:aws:sns:us-east-1:840079331990:inboxledger-alerts
+    Description: Existing SNS topic that emails the alerts
+  FunctionName:
+    Type: String
+    Default: inboxledger-email-reader
+  StateMachineArn:
+    Type: String
+    Default: arn:aws:states:us-east-1:840079331990:stateMachine:inboxledger-email-workflow
+  RetryQueueName:
+    Type: String
+    Default: inboxledger-failed-emails
+  LoadBalancerDimension:
+    Type: String
+    Default: app/inboxledger-alb/960974d60fdcdf6d
+    Description: Last part of the load balancer ARN
+  TargetGroupDimension:
+    Type: String
+    Default: targetgroup/inboxledger-web-tg/2b372f7d7ad0774a
+    Description: Last part of the target group ARN
+
+Resources:
+  FailedEmailAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: inboxledger-failed-email-in-queue
+      AlarmDescription: An email could not be processed and is waiting in the retry queue
+      Namespace: AWS/SQS
+      MetricName: ApproximateNumberOfMessagesVisible
+      Dimensions:
+        - Name: QueueName
+          Value: !Ref RetryQueueName
+      Statistic: Maximum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 0
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopicArn]
+      Tags:
+        - { Key: Project, Value: InboxLedger }
+
+  LambdaErrorAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: inboxledger-email-reader-errors
+      AlarmDescription: The email reader Lambda function returned an error
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref FunctionName
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 0
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopicArn]
+      Tags:
+        - { Key: Project, Value: InboxLedger }
+
+  WorkflowFailedAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: inboxledger-workflow-failed
+      AlarmDescription: A Step Functions run of the email workflow failed
+      Namespace: AWS/States
+      MetricName: ExecutionsFailed
+      Dimensions:
+        - Name: StateMachineArn
+          Value: !Ref StateMachineArn
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 0
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopicArn]
+      Tags:
+        - { Key: Project, Value: InboxLedger }
+
+  UnhealthyServerAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: inboxledger-unhealthy-dashboard-server
+      AlarmDescription: At least one dashboard server is failing the /health check
+      Namespace: AWS/ApplicationELB
+      MetricName: UnHealthyHostCount
+      Dimensions:
+        - Name: LoadBalancer
+          Value: !Ref LoadBalancerDimension
+        - Name: TargetGroup
+          Value: !Ref TargetGroupDimension
+      Statistic: Maximum
+      Period: 60
+      EvaluationPeriods: 2
+      Threshold: 0
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopicArn]
+      OKActions: [!Ref AlertTopicArn]
+      Tags:
+        - { Key: Project, Value: InboxLedger }
+
+  MonitoringDashboard:
+    Type: AWS::CloudWatch::Dashboard
+    Properties:
+      DashboardName: InboxLedger
+      DashboardBody: !Sub |
+        {
+          "widgets": [
+            {"type":"text","x":0,"y":0,"width":24,"height":2,
+             "properties":{"markdown":"## InboxLedger 2.0 - monitoring\nThis dashboard and its alarms are defined in CloudFormation and deployed automatically by GitHub Actions on every push to main."}},
+            {"type":"metric","x":0,"y":2,"width":12,"height":6,
+             "properties":{"title":"Emails processed (workflow runs)","region":"${AWS::Region}","stat":"Sum","period":300,
+               "metrics":[["AWS/States","ExecutionsSucceeded","StateMachineArn","${StateMachineArn}"],
+                          [".","ExecutionsFailed",".","."]]}},
+            {"type":"metric","x":12,"y":2,"width":12,"height":6,
+             "properties":{"title":"Retry queue (failed emails)","region":"${AWS::Region}","stat":"Maximum","period":300,
+               "metrics":[["AWS/SQS","ApproximateNumberOfMessagesVisible","QueueName","${RetryQueueName}"]]}},
+            {"type":"metric","x":0,"y":8,"width":12,"height":6,
+             "properties":{"title":"Dashboard servers healthy / unhealthy","region":"${AWS::Region}","stat":"Maximum","period":60,
+               "metrics":[["AWS/ApplicationELB","HealthyHostCount","TargetGroup","${TargetGroupDimension}","LoadBalancer","${LoadBalancerDimension}"],
+                          [".","UnHealthyHostCount",".",".",".","."]]}},
+            {"type":"metric","x":12,"y":8,"width":12,"height":6,
+             "properties":{"title":"Dashboard average CPU","region":"${AWS::Region}","stat":"Average","period":60,
+               "metrics":[["AWS/EC2","CPUUtilization","AutoScalingGroupName","inboxledger-web-asg"]]}},
+            {"type":"metric","x":0,"y":14,"width":24,"height":6,
+             "properties":{"title":"Email reader Lambda - runs, errors and duration","region":"${AWS::Region}","stat":"Sum","period":300,
+               "metrics":[["AWS/Lambda","Invocations","FunctionName","${FunctionName}"],
+                          [".","Errors",".","."],
+                          [".","Duration",".",".",{"stat":"Average","yAxis":"right"}]]}}
+          ]
+        }
+
+Outputs:
+  DashboardUrl:
+    Description: Open the CloudWatch dashboard
+    Value: !Sub "https://${AWS::Region}.console.aws.amazon.com/cloudwatch/home?region=${AWS::Region}#dashboards/dashboard/InboxLedger"

@@ -1,5 +1,5 @@
 {
-  "Comment": "InboxLedger 2.0 – read a new email, save the purchase, or send it to the retry queue",
+  "Comment": "InboxLedger 2.0 – read a new email, catch money leaks, save purchases, or send failures to the retry queue",
   "StartAt": "ReadEmail",
   "States": {
     "ReadEmail": {
@@ -7,21 +7,69 @@
       "Resource": "arn:aws:states:::lambda:invoke",
       "Parameters": {
         "FunctionName": "inboxledger-email-reader",
-        "Payload": { "bucket.$": "$.detail.bucket.name", "key.$": "$.detail.object.key" }
+        "Payload": {
+          "bucket.$": "$.detail.bucket.name",
+          "key.$": "$.detail.object.key"
+        }
       },
-      "ResultSelector": { "result.$": "$.Payload" },
+      "ResultSelector": {
+        "result.$": "$.Payload"
+      },
       "ResultPath": "$.email",
-      "Retry": [{ "ErrorEquals": ["States.ALL"], "IntervalSeconds": 5, "MaxAttempts": 2, "BackoffRate": 2 }],
-      "Catch": [{ "ErrorEquals": ["States.ALL"], "Next": "SendToRetryQueue" }],
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "IntervalSeconds": 5,
+          "MaxAttempts": 2,
+          "BackoffRate": 2
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "Next": "SendToRetryQueue"
+        }
+      ],
       "Next": "IsItAnOrder"
     },
     "IsItAnOrder": {
       "Type": "Choice",
-      "Choices": [{ "Variable": "$.email.result.status", "StringEquals": "ignored", "Next": "NotAnOrder" }],
+      "Choices": [
+        {
+          "Variable": "$.email.result.status",
+          "StringEquals": "ignored",
+          "Next": "NotAnOrder"
+        },
+        {
+          "Or": [
+            {
+              "Variable": "$.email.result.kind",
+              "StringEquals": "trial"
+            },
+            {
+              "Variable": "$.email.result.kind",
+              "StringEquals": "price_increase"
+            }
+          ],
+          "Next": "MoneyLeakFound"
+        }
+      ],
       "Default": "PurchaseSaved"
     },
-    "NotAnOrder": { "Type": "Succeed" },
-    "PurchaseSaved": { "Type": "Succeed" },
+    "NotAnOrder": {
+      "Type": "Succeed"
+    },
+    "MoneyLeakFound": {
+      "Type": "Succeed",
+      "Comment": "Free trial or price increase found – SNS alert sent and reminder scheduled"
+    },
+    "PurchaseSaved": {
+      "Type": "Succeed"
+    },
     "SendToRetryQueue": {
       "Type": "Task",
       "Resource": "arn:aws:states:::sqs:sendMessage",
@@ -31,6 +79,9 @@
       },
       "Next": "EmailFailed"
     },
-    "EmailFailed": { "Type": "Fail", "Error": "EmailProcessingFailed" }
+    "EmailFailed": {
+      "Type": "Fail",
+      "Error": "EmailProcessingFailed"
+    }
   }
 }

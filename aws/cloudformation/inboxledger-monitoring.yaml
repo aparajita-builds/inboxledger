@@ -2,7 +2,8 @@ AWSTemplateFormatVersion: "2010-09-09"
 Description: >
   InboxLedger 2.0 - monitoring as code. Creates CloudWatch alarms for the email
   pipeline and the dashboard, plus one CloudWatch dashboard. All alarms send to
-  the existing SNS topic inboxledger-alerts. Written from scratch by Aparajita.
+  the existing SNS topic inboxledger-alerts. Written from scratch by Aparajita and deployed
+  by GitHub Actions.
 
 Parameters:
   AlertTopicArn:
@@ -118,20 +119,27 @@ Resources:
       DashboardBody: !Sub |
         {
           "widgets": [
-            {"type":"metric","x":0,"y":0,"width":12,"height":6,
+            {"type":"text","x":0,"y":0,"width":24,"height":2,
+             "properties":{"markdown":"## InboxLedger 2.0 - monitoring\nThis dashboard and its alarms are defined in CloudFormation and deployed automatically by GitHub Actions on every push to main."}},
+            {"type":"metric","x":0,"y":2,"width":12,"height":6,
              "properties":{"title":"Emails processed (workflow runs)","region":"${AWS::Region}","stat":"Sum","period":300,
                "metrics":[["AWS/States","ExecutionsSucceeded","StateMachineArn","${StateMachineArn}"],
                           [".","ExecutionsFailed",".","."]]}},
-            {"type":"metric","x":12,"y":0,"width":12,"height":6,
+            {"type":"metric","x":12,"y":2,"width":12,"height":6,
              "properties":{"title":"Retry queue (failed emails)","region":"${AWS::Region}","stat":"Maximum","period":300,
                "metrics":[["AWS/SQS","ApproximateNumberOfMessagesVisible","QueueName","${RetryQueueName}"]]}},
-            {"type":"metric","x":0,"y":6,"width":12,"height":6,
+            {"type":"metric","x":0,"y":8,"width":12,"height":6,
              "properties":{"title":"Dashboard servers healthy / unhealthy","region":"${AWS::Region}","stat":"Maximum","period":60,
                "metrics":[["AWS/ApplicationELB","HealthyHostCount","TargetGroup","${TargetGroupDimension}","LoadBalancer","${LoadBalancerDimension}"],
                           [".","UnHealthyHostCount",".",".",".","."]]}},
-            {"type":"metric","x":12,"y":6,"width":12,"height":6,
+            {"type":"metric","x":12,"y":8,"width":12,"height":6,
              "properties":{"title":"Dashboard average CPU","region":"${AWS::Region}","stat":"Average","period":60,
-               "metrics":[["AWS/EC2","CPUUtilization","AutoScalingGroupName","inboxledger-web-asg"]]}}
+               "metrics":[["AWS/EC2","CPUUtilization","AutoScalingGroupName","inboxledger-web-asg"]]}},
+            {"type":"metric","x":0,"y":14,"width":24,"height":6,
+             "properties":{"title":"Email reader Lambda - runs, errors and duration","region":"${AWS::Region}","stat":"Sum","period":300,
+               "metrics":[["AWS/Lambda","Invocations","FunctionName","${FunctionName}"],
+                          [".","Errors",".","."],
+                          [".","Duration",".",".",{"stat":"Average","yAxis":"right"}]]}}
           ]
         }
 

@@ -1,6 +1,6 @@
 # InboxLedger
 
-A shared purchase tracker for couples, built on Microsoft Azure for MSIT Cloud Computing (Fall 2026).
+A shared purchase tracker for couples, built on Microsoft Azure and then rebuilt on AWS for MSIT Cloud Computing (Fall 2026)..
 
 InboxLedger reads order-confirmation emails sent to two Outlook.com inboxes, one for the wife and one for the husband. It works out the store, the amount and the category, and shows the spending on a dashboard with **Wife**, **Husband** and **Household** views. When a PDF receipt is attached, Azure Document Intelligence reads it. When someone goes over their monthly budget, the app sends an alert email through Azure Communication Services.
 
@@ -54,4 +54,9 @@ The Azure resources were deleted after the project was finished.
 
 ## Acknowledgements:
 
-I used Claude (Anthropic) as a learning aid for step-by-step guidance and troubleshooting; all Azure resources were deployed, configured and tested by me.
+I used Claude (Anthropic) as a learning aid for step-by-step guidance and troubleshooting; all Azure and AWS resources were deployed, configured and tested by me.
+
+
+## InboxLedger 2.0 on AWS (final project)
+
+The `aws/` folder holds the AWS version of InboxLedger, rebuilt to fix the problems from my Azure project: an SES email pipeline (S3 → EventBridge → Step Functions → Lambda → DynamoDB with an SQS retry queue), a dashboard on EC2 Auto Scaling behind an Application Load Balancer with HTTPS, Cognito login and AWS WAF, plus CloudFormation monitoring and a GitHub Actions pipeline that validates the code on every push. See [aws/README.md](aws/README.md) and the architecture diagram in [aws/docs](aws/docs).

@@ -1,0 +1,13 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [{
+    "Sid": "AllowSESPuts", "Effect": "Allow",
+    "Principal": { "Service": "ses.amazonaws.com" },
+    "Action": "s3:PutObject",
+    "Resource": "arn:aws:s3:::inboxledger-emails-ACCOUNT_ID/*",
+    "Condition": {
+      "StringEquals": { "AWS:SourceAccount": "ACCOUNT_ID" },
+      "ArnLike": { "AWS:SourceArn": "arn:aws:ses:us-east-1:ACCOUNT_ID:receipt-rule-set/*" }
+    }
+  }]
+}

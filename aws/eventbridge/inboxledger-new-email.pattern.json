@@ -1,0 +1,8 @@
+{
+  "source": ["aws.s3"],
+  "detail-type": ["Object Created"],
+  "detail": {
+    "bucket": { "name": ["inboxledger-emails-ACCOUNT_ID"] },
+    "object": { "key": [{ "prefix": "incoming/" }] }
+  }
+}

@@ -1,9 +1,0 @@
-{
-  "Version": "2012-10-17",
-  "Statement": [
-    { "Sid": "ReadPurchases", "Effect": "Allow", "Action": ["dynamodb:Scan", "dynamodb:DescribeTable"],
-      "Resource": "arn:aws:dynamodb:us-east-1:ACCOUNT_ID:table/inboxledger-purchases" },
-    { "Sid": "DecryptTable", "Effect": "Allow", "Action": ["kms:Decrypt", "kms:DescribeKey"],
-      "Resource": "arn:aws:kms:us-east-1:ACCOUNT_ID:key/KEY_ID" }
-  ]
-}

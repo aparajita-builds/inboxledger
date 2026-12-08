@@ -1,6 +1,6 @@
 # InboxLedger
 
-A shared purchase tracker for couples, built on Microsoft Azure and then rebuilt on AWS for MSIT Cloud Computing (Fall 2026)..
+A shared purchase tracker for couples, built on Microsoft Azure and then rebuilt on AWS for MSIT Cloud Computing (Fall 2026).
 
 InboxLedger reads order-confirmation emails sent to two Outlook.com inboxes, one for the wife and one for the husband. It works out the store, the amount and the category, and shows the spending on a dashboard with **Wife**, **Husband** and **Household** views. When a PDF receipt is attached, Azure Document Intelligence reads it. When someone goes over their monthly budget, the app sends an alert email through Azure Communication Services.
 
